@@ -209,11 +209,18 @@ const TIME_ARROW_META = { title: string(true), viewType: string(), style: string
 const VIEW = { kind: string(true), file: string(true), when: string(), empty: string() };
 /** The kinds of view: the lines of an ALTO or PAGE file, and the text read on each line (write_predictions' JSON). */
 const VIEW_KINDS = ['layout', 'lineText'];
-/** A numbered step, of a panel in the Time Arrow style or of a row of one in the Minimal style. @type {Shape} */
-const STEP = {
+/** What a numbered step and a sub-step have. @type {Shape} */
+const STEP_FIELDS = {
 	id: string(), title: string(true), intro: string(), dataset: string(), datasetText: string(), sections: array({ heading: string(true), text: string(), items: strings }),
 	inputs: array(INPUT), code: string(), needs: strings, actions: array(ACTION), views: array(VIEW),
 };
+/**
+ * A sub-step (`[[steps.substeps]]`), numbered 2.1, 2.2... inside its step, which may belong to a route of alternative
+ * sub-steps (`sets = "id=value"`): running it makes the hidden input `id` take `value`. @type {Shape}
+ */
+const SUBSTEP = { ...STEP_FIELDS, sets: string() };
+/** A numbered step, of a panel in the Time Arrow style or of a row of one in the Minimal style. @type {Shape} */
+const STEP = { ...STEP_FIELDS, substeps: array(SUBSTEP) };
 /** The tables of a panel in the Time Arrow style, beside meta, wikis and references. @type {Shape} */
 const TIME_ARROW = {
 	apiKey: API_KEY,
@@ -517,23 +524,45 @@ function checkFileInput(report, at, input) {
 function checkStepList(report, steps, at, prefix, { checkModels, checkName, keep, checkAction }) {
 	/** @type {Table[]} */
 	const known = [];
-	steps.forEach((step, index) => {
-		const stepAt = [...at, index];
+	/** @type {Table[]} the steps and sub-steps checked, in the order of the page */
+	const before = [];
+	/** @param {Table} step @param {KeyPath} stepAt @param {string} stepPrefix */
+	const checkOne = (step, stepAt, stepPrefix) => {
 		checkName([...stepAt, 'id'], step.id);
 		if (typeof step.code === 'string' && step.code.trim()) {
 			if (step.id === undefined) {
 				report.error(stepAt, 'a step with code needs id, the name under which the user\'s version of its code is kept');
 			} else {
-				keep([...stepAt, 'id'], `${prefix}${step.id}`);
+				keep([...stepAt, 'id'], `${stepPrefix}${step.id}`);
 			}
 		}
 		// The steps it needs, when not all those before it: each one of them
 		if (Array.isArray(step.needs)) {
 			step.needs.forEach((id, needIndex) => {
-				if (!steps.slice(0, index).some(other => other.id === id)) {
+				if (!before.some(other => other.id === id)) {
 					report.error([...stepAt, 'needs', needIndex], `"${id}" is not the id of a step before this one`);
 				}
 			});
+		}
+		// The route of a sub-step: a hidden input, which the conditions of the steps after it can read
+		if (step.sets !== undefined) {
+			const route = typeof step.sets === 'string' ? /^(?<id>[\w-]+)=(?<value>[\w-]+)$/.exec(step.sets) : null;
+			if (!route?.groups) {
+				report.error([...stepAt, 'sets'], 'must be id=value, the route this sub-step belongs to');
+			} else {
+				const { id, value } = route.groups;
+				const existing = known.find(input => input.id === id);
+				if (existing && !existing.route) {
+					report.error([...stepAt, 'sets'], `"${id}" is an input already: a route is a hidden input of its own`);
+				} else if (existing) {
+					const options = /** @type {Table[]} */(existing.options);
+					if (!options.some(option => option.value === value)) {
+						options.push({ value, label: value });
+					}
+				} else {
+					known.push({ id, kind: 'select', route: true, options: [{ value, label: value }] });
+				}
+			}
 		}
 		const inputs = tables(step.inputs);
 		inputs.forEach((input, inputIndex) => {
@@ -572,6 +601,11 @@ function checkStepList(report, steps, at, prefix, { checkModels, checkName, keep
 			}
 			checkContent(report, [...viewAt, 'empty'], view.empty, 'label');
 		});
+		before.push(step);
+	};
+	steps.forEach((step, index) => {
+		checkOne(step, [...at, index], prefix);
+		tables(step.substeps).forEach((substep, subIndex) => checkOne(substep, [...at, index, 'substeps', subIndex], `${prefix}${step.id}-`));
 	});
 	return known;
 }
