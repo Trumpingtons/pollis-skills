@@ -177,7 +177,7 @@ const REFERENCE = { title: string(true), authors: string(true), year: { type: 'n
 /** A work of Pollis' References, by its key: Pollis shows the work it has under that key, else the fields written here. @type {Shape} */
 const REFERENCE_BY_KEY = { key: string(true), title: string(), authors: string(), year: { type: 'number' }, journal: string(), doi: string(), url: string(), openAccess: boolean() };
 /** @type {Shape} */
-const OPTION = { value: string(true), label: string(true), models: strings, when: string(), disabled: boolean() };
+const OPTION = { value: string(true), label: string(true), models: strings, when: string(), disabled: boolean(), input: string() };
 /** @type {Shape} */
 const INPUT = { id: string(true), label: string(true), tooltip: string(), kind: string(), default: { type: 'scalar' }, options: array(OPTION), models: strings, when: string(), newRow: boolean(), folder: string(), chooseFolder: boolean(), fileTypes: strings, defaultFolder: string(), chooseFrom: string(), chooseLabel: string(), preview: boolean(), downloadUrl: string() };
 /** @type {Shape} */
@@ -417,7 +417,7 @@ function inputChecks(report, inputs, checkModels, hasModels = true) {
 		checkContent(report, at, code, 'code');
 	};
 	/** @param {KeyPath} at @param {Table} input */
-	const checkInput = (at, input) => {
+	const checkInput = (at, input, siblings = []) => {
 		checkModels([...at, 'models'], input.models);
 		checkWhen([...at, 'when'], input.when);
 		const kind = input.kind ?? 'text';
@@ -431,6 +431,17 @@ function inputChecks(report, inputs, checkModels, hasModels = true) {
 		if ((kind === 'text' || kind === 'textarea') && options.length) {
 			report.error([...at, 'options'], `a ${kind} input has no options: set kind = "select"`);
 		}
+		// A choice of a radio input may bring another input of the same list beside it
+		options.forEach((option, optionIndex) => {
+			if (option.input === undefined) {
+				return;
+			}
+			if (kind !== 'radio') {
+				report.error([...at, 'options', optionIndex, 'input'], 'only a choice of a radio input brings an input beside it');
+			} else if (!siblings.some(other => other.id === option.input && other !== input && (other.kind ?? 'text') !== 'radio')) {
+				report.error([...at, 'options', optionIndex, 'input'], `"${option.input}" is not another input of this list (and not a radio input)`);
+			}
+		});
 		// A value may come twice when each copy is limited to some models or conditions
 		duplicates(report, options.map(option => option.models || option.when ? {} : option), [...at, 'options'], 'value', 'choice');
 		options.forEach((option, optionIndex) => {
@@ -536,7 +547,7 @@ function checkStepList(report, steps, at, prefix, { checkModels, checkName, keep
 			known.push(input);
 		});
 		const checks = inputChecks(report, known, checkModels, false);
-		inputs.forEach((input, inputIndex) => checks.checkInput([...stepAt, 'inputs', inputIndex], input));
+		inputs.forEach((input, inputIndex) => checks.checkInput([...stepAt, 'inputs', inputIndex], input, inputs));
 		inputs.forEach((input, inputIndex) => checkFileInput(report, [...stepAt, 'inputs', inputIndex], input));
 		checks.checkCode([...stepAt, 'code'], step.code);
 		tables(step.actions).forEach((action, actionIndex) => checkAction([...stepAt, 'actions', actionIndex], action, checks));
@@ -918,7 +929,7 @@ export function validate(file, text, parser, roots) {
 	const inputs = tables(data.inputs);
 	duplicates(report, inputs, 'inputs', 'id', 'input');
 	const { checkWhen, checkCode, checkInput } = inputChecks(report, inputs, checkModels);
-	inputs.forEach((input, index) => checkInput(['inputs', index], input));
+	inputs.forEach((input, index) => checkInput(['inputs', index], input, inputs));
 	branches.forEach((branch, index) => checkCode(['codeBranches', index, 'code'], branch.code));
 
 	// Next Steps

@@ -209,7 +209,7 @@ label = "Particle Swarm"
 | `newRow` | `true` starts a new row |
 | `folder` | a folder input, with Choose... beside it, which opens the folder picker: when a Pollis Workspace is open, the default is this path in it, whose first part is the kind of folder (`data/examples`), otherwise `default`; the code reads it as `expanduser(raw"{{id}}")` |
 | `chooseFolder` | `false` leaves Choose... out beside a `folder` input: a plain text input, whose default still follows the Pollis Workspace |
-| `[[inputs.options]]` | for `select`, `radio` and `tabs`: `value`, `label`, and optionally `models` and `when` per option |
+| `[[inputs.options]]` | for `select`, `radio` and `tabs`: `value`, `label`, and optionally `models` and `when` per option; for `radio`, also `input`, the id of another input shown beside that choice in place of a row of its own (give that input a `when` on the choice) |
 
 An option value may appear twice only when each copy has its own `models` or `when` (the same choice, labelled differently per model).
 
