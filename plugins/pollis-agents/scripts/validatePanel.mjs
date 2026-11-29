@@ -206,9 +206,12 @@ const META = { title: string(true), viewType: string(), defaultModel: string(tru
 /** The [meta] of a panel in the Time Arrow style: numbered steps in place of models and code. @type {Shape} */
 const TIME_ARROW_META = { title: string(true), viewType: string(), style: string(true), intro: string() };
 /** A file a step's code writes, drawn on the page image it names (`[[steps.views]]`). @type {Shape} */
-const VIEW = { kind: string(true), file: string(true), when: string(), empty: string() };
-/** The kinds of view: the lines of an ALTO or PAGE file, and the text read on each line (write_predictions' JSON). */
-const VIEW_KINDS = ['layout', 'lineText'];
+const VIEW = { kind: string(true), file: string(true), title: string(), beside: boolean(), when: string(), empty: string() };
+/**
+ * The kinds of view: the lines of an ALTO or PAGE file, the text read on each line (write_predictions' JSON), and the
+ * layers and alphabet of a recognition model (write_model_summary's JSON).
+ */
+const VIEW_KINDS = ['layout', 'lineText', 'model'];
 /** What a numbered step and a sub-step have. @type {Shape} */
 const STEP_FIELDS = {
 	id: string(), title: string(true), intro: string(), dataset: string(), datasetText: string(), sections: array({ heading: string(true), text: string(), items: strings }),
@@ -592,14 +595,15 @@ function checkStepList(report, steps, at, prefix, { checkModels, checkName, keep
 				if (!known.some(input => input.id === id)) {
 					report.error([...viewAt, 'file'], `{{${id}}} names no input of this step or of the steps before it`);
 				}
-				if (filter && filter !== ':stem') {
-					report.error([...viewAt, 'file'], `{{${id}${filter}}}: the only filter of a view's path is :stem, the path without its last extension`);
+				if (filter && filter !== ':stem' && filter !== ':dir') {
+					report.error([...viewAt, 'file'], `{{${id}${filter}}}: the filters of a view's path are :stem, the path without its last extension, and :dir, its folder`);
 				}
 			}
 			if (typeof view.file === 'string' && !/\{\{/.test(view.file)) {
 				report.warn([...viewAt, 'file'], 'the path names no input, so the view draws the same file whatever the inputs are');
 			}
 			checkContent(report, [...viewAt, 'empty'], view.empty, 'label');
+			checkContent(report, [...viewAt, 'title'], view.title, 'label');
 		});
 		before.push(step);
 	};
