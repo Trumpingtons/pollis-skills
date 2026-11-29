@@ -201,15 +201,15 @@ label = "Particle Swarm"
 | Field | Meaning |
 |---|---|
 | `id`, `label` | required; `id` is what `{{id}}` names |
-| `kind` | `text` (default), `select` (a drop-down list), `textarea` (several lines, one code line each), `tabs` (sub-tabs inside a model) |
-| `default` | the starting value; for `select` and `tabs`, one of the option values |
+| `kind` | `text` (default), `select` (a drop-down list), `radio` (the choices in a row, a radio button before each), `textarea` (several lines, one code line each), `tabs` (sub-tabs inside a model) |
+| `default` | the starting value; for `select`, `radio` and `tabs`, one of the option values |
 | `tooltip` | the help shown on hover |
 | `models` | the models that show the input (default: all) |
 | `when` | a condition on other inputs: `"dim=uni"`, `"method!=quantile"`, `"family=a\|b"`, several joined by `&` |
 | `newRow` | `true` starts a new row |
 | `folder` | a folder input, with Choose... beside it, which opens the folder picker: when a Pollis Workspace is open, the default is this path in it, whose first part is the kind of folder (`data/examples`), otherwise `default`; the code reads it as `expanduser(raw"{{id}}")` |
 | `chooseFolder` | `false` leaves Choose... out beside a `folder` input: a plain text input, whose default still follows the Pollis Workspace |
-| `[[inputs.options]]` | for `select` and `tabs`: `value`, `label`, and optionally `models` and `when` per option |
+| `[[inputs.options]]` | for `select`, `radio` and `tabs`: `value`, `label`, and optionally `models` and `when` per option |
 
 An option value may appear twice only when each copy has its own `models` or `when` (the same choice, labelled differently per model).
 

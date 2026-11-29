@@ -20,7 +20,9 @@
 //             a panel with its own code can use, an FAQ entry naming a wiki page the panel does not have,
 //             a reference `key` that Pollis' References does not have, a closed question of the FAQ
 //             that breaks Pollis' rules for one; in the Minimal style, a row field that names no
-//             column, a link that is not https://, a {{placeholder}} (the style has no inputs)
+//             column, a link that is not https://, a {{placeholder}} (the style has no inputs);
+//             in the Time Arrow style, a file input's keys without fileTypes, a folder of a Pollis
+//             Workspace that does not exist, a view of an unknown kind or whose path names no input
 //   warnings  the content rules: literal Greek letters, DataFrames, Zygote, spaces inside
 //             parentheses in labels, a panel without wikis, notebooks or Next Steps, an FAQ that does
 //             not show 2 to 5 entries in Learn More (the last three only in the Classical style: Next
@@ -177,7 +179,7 @@ const REFERENCE_BY_KEY = { key: string(true), title: string(), authors: string()
 /** @type {Shape} */
 const OPTION = { value: string(true), label: string(true), models: strings, when: string(), disabled: boolean() };
 /** @type {Shape} */
-const INPUT = { id: string(true), label: string(true), tooltip: string(), kind: string(), default: { type: 'scalar' }, options: array(OPTION), models: strings, when: string(), newRow: boolean(), folder: string(), chooseFolder: boolean() };
+const INPUT = { id: string(true), label: string(true), tooltip: string(), kind: string(), default: { type: 'scalar' }, options: array(OPTION), models: strings, when: string(), newRow: boolean(), folder: string(), chooseFolder: boolean(), fileTypes: strings, defaultFolder: string(), chooseFrom: string(), chooseLabel: string(), preview: boolean(), downloadUrl: string() };
 /** @type {Shape} */
 const FAQ = { question: string(true), answer: string(), wiki: string(), hidden: boolean(), right: string(), wrong: strings, explanation: string() };
 /** @type {Shape} */
@@ -203,10 +205,14 @@ const PANEL = {
 const META = { title: string(true), viewType: string(), defaultModel: string(true), decisionFirstColumn: string() };
 /** The [meta] of a panel in the Time Arrow style: numbered steps in place of models and code. @type {Shape} */
 const TIME_ARROW_META = { title: string(true), viewType: string(), style: string(true), intro: string() };
+/** A file a step's code writes, drawn on the page image it names (`[[steps.views]]`). @type {Shape} */
+const VIEW = { kind: string(true), file: string(true), when: string(), empty: string() };
+/** The kinds of view: the lines of an ALTO or PAGE file, and the text read on each line (write_predictions' JSON). */
+const VIEW_KINDS = ['layout', 'lineText'];
 /** A numbered step, of a panel in the Time Arrow style or of a row of one in the Minimal style. @type {Shape} */
 const STEP = {
 	id: string(), title: string(true), intro: string(), dataset: string(), datasetText: string(), sections: array({ heading: string(true), text: string(), items: strings }),
-	inputs: array(INPUT), code: string(), needs: strings, actions: array(ACTION),
+	inputs: array(INPUT), code: string(), needs: strings, actions: array(ACTION), views: array(VIEW),
 };
 /** The tables of a panel in the Time Arrow style, beside meta, wikis and references. @type {Shape} */
 const TIME_ARROW = {
@@ -234,7 +240,7 @@ const MINIMAL = {
 const ROW_FIELDS = ['id', 'title', 'subtitle', 'description', 'code', 'steps'];
 /** Sections only a panel with its own code (a template in Pollis) can use. */
 const NEEDS_CODE = { notes: 'notes', explore: 'explore', 'meta.models': 'meta.models' };
-const INPUT_KINDS = ['text', 'select', 'textarea', 'tabs'];
+const INPUT_KINDS = ['text', 'select', 'radio', 'textarea', 'tabs'];
 
 // --- The checks -----------------------------------------------------------------------------------
 
@@ -363,7 +369,7 @@ function inputChecks(report, inputs, checkModels, hasModels = true) {
 	/** The values an input can take, or undefined when it is free text. @param {string} id */
 	const choices = id => {
 		const input = inputById.get(id);
-		return input && (input.kind === 'select' || input.kind === 'tabs') ? tables(input.options).map(option => String(option.value)) : undefined;
+		return input && (input.kind === 'select' || input.kind === 'radio' || input.kind === 'tabs') ? tables(input.options).map(option => String(option.value)) : undefined;
 	};
 	/** @param {KeyPath} at @param {string} id @param {string} op @param {string} values */
 	const checkCondition = (at, id, op, values) => {
@@ -419,7 +425,7 @@ function inputChecks(report, inputs, checkModels, hasModels = true) {
 			report.error([...at, 'kind'], `"${kind}" is not a kind of input (${INPUT_KINDS.join(', ')})`);
 		}
 		const options = tables(input.options);
-		if ((kind === 'select' || kind === 'tabs') && !options.length) {
+		if ((kind === 'select' || kind === 'radio' || kind === 'tabs') && !options.length) {
 			report.error(at, `a ${kind} input needs [[inputs.options]]`);
 		}
 		if ((kind === 'text' || kind === 'textarea') && options.length) {
@@ -444,6 +450,50 @@ function inputChecks(report, inputs, checkModels, hasModels = true) {
 		checkContent(report, [...at, 'tooltip'], input.tooltip, 'label');
 	};
 	return { checkWhen, checkCode, checkInput };
+}
+
+/** The folders of a Pollis Workspace (PollisWorkspaceFolder of pollisWorkspace.contribution.ts), the first part of a folder input's path. */
+const WORKSPACE_FOLDERS = ['data', 'knowledge_base', 'reports', 'methods', 'workflows', 'panels', 'toolboxes', 'programs', 'orchestration', 'games', 'works', 'documents', 'changes'];
+
+/** The keys that only a file input (`fileTypes`) has. */
+const FILE_INPUT_KEYS = ['defaultFolder', 'chooseFrom', 'chooseLabel', 'preview', 'downloadUrl'];
+
+/**
+ * Check a file input of a step: a text input with `fileTypes`, OK and Choose... beside it; the keys of a file input only
+ * with `fileTypes`. @param {Report} report @param {KeyPath} at @param {Table} input
+ */
+function checkFileInput(report, at, input) {
+	if (input.fileTypes === undefined) {
+		for (const key of FILE_INPUT_KEYS.filter(key => input[key] !== undefined)) {
+			report.error([...at, key], `${key} is for a file input: give fileTypes too`);
+		}
+		return;
+	}
+	if (Array.isArray(input.fileTypes) && !input.fileTypes.length) {
+		report.error([...at, 'fileTypes'], 'a file input takes at least one extension, as ["jpg", "png"]');
+	}
+	if (input.kind !== undefined && input.kind !== 'text') {
+		report.error([...at, 'kind'], 'a file input is a text input: remove kind');
+	}
+	if (input.folder !== undefined) {
+		report.error([...at, 'folder'], 'an input is for a folder (folder) or for a file (fileTypes), not both');
+	}
+	if (typeof input.downloadUrl === 'string' && !input.downloadUrl.startsWith('https://')) {
+		report.error([...at, 'downloadUrl'], 'Pollis downloads only from https:// addresses');
+	}
+	if (input.downloadUrl !== undefined && !input.default) {
+		report.error([...at, 'downloadUrl'], 'the file downloaded is the default: give default, its name');
+	}
+	if (input.downloadUrl !== undefined && !input.defaultFolder) {
+		report.warn([...at, 'downloadUrl'], 'without defaultFolder, a default that is a name alone has no folder to be downloaded to');
+	}
+	for (const key of ['defaultFolder', 'chooseFrom']) {
+		const kind = typeof input[key] === 'string' ? input[key].split('/')[0] : undefined;
+		if (kind !== undefined && !WORKSPACE_FOLDERS.includes(kind)) {
+			report.error([...at, key], `"${kind}" is not a folder of a Pollis Workspace (${WORKSPACE_FOLDERS.join(', ')})`);
+		}
+	}
+	checkContent(report, [...at, 'chooseLabel'], input.chooseLabel, 'label');
 }
 
 /**
@@ -487,8 +537,30 @@ function checkStepList(report, steps, at, prefix, { checkModels, checkName, keep
 		});
 		const checks = inputChecks(report, known, checkModels, false);
 		inputs.forEach((input, inputIndex) => checks.checkInput([...stepAt, 'inputs', inputIndex], input));
+		inputs.forEach((input, inputIndex) => checkFileInput(report, [...stepAt, 'inputs', inputIndex], input));
 		checks.checkCode([...stepAt, 'code'], step.code);
 		tables(step.actions).forEach((action, actionIndex) => checkAction([...stepAt, 'actions', actionIndex], action, checks));
+		// The views: their kind, their condition, and the inputs their paths name
+		tables(step.views).forEach((view, viewIndex) => {
+			const viewAt = [...stepAt, 'views', viewIndex];
+			if (typeof view.kind === 'string' && !VIEW_KINDS.includes(view.kind)) {
+				report.error([...viewAt, 'kind'], `"${view.kind}" is not a kind of view (${VIEW_KINDS.join(', ')})`);
+			}
+			checks.checkWhen([...viewAt, 'when'], view.when);
+			for (const match of typeof view.file === 'string' ? view.file.matchAll(/\{\{(?<id>[^}:]*)(?<filter>:[^}]*)?\}\}/g) : []) {
+				const { id, filter } = /** @type {{ id: string; filter?: string }} */(match.groups);
+				if (!known.some(input => input.id === id)) {
+					report.error([...viewAt, 'file'], `{{${id}}} names no input of this step or of the steps before it`);
+				}
+				if (filter && filter !== ':stem') {
+					report.error([...viewAt, 'file'], `{{${id}${filter}}}: the only filter of a view's path is :stem, the path without its last extension`);
+				}
+			}
+			if (typeof view.file === 'string' && !/\{\{/.test(view.file)) {
+				report.warn([...viewAt, 'file'], 'the path names no input, so the view draws the same file whatever the inputs are');
+			}
+			checkContent(report, [...viewAt, 'empty'], view.empty, 'label');
+		});
 	});
 	return known;
 }
