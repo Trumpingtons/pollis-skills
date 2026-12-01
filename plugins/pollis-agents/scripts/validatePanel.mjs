@@ -22,7 +22,7 @@
 //             that breaks Pollis' rules for one; in the Minimal style, a row field that names no
 //             column, a link that is not https://, a {{placeholder}} (the style has no inputs);
 //             in the Time Arrow style, a file input's keys without fileTypes, a folder of a Pollis
-//             Workspace that does not exist, a view of an unknown kind or whose path names no input
+//             Cabinet that does not exist, a view of an unknown kind or whose path names no input
 //   warnings  the content rules: literal Greek letters, DataFrames, Zygote, spaces inside
 //             parentheses in labels, a panel without wikis, notebooks or Next Steps, an FAQ that does
 //             not show 2 to 5 entries in Learn More (the last three only in the Classical style: Next
@@ -473,8 +473,8 @@ function inputChecks(report, inputs, checkModels, hasModels = true) {
 	return { checkWhen, checkCode, checkInput };
 }
 
-/** The folders of a Pollis Workspace (PollisWorkspaceFolder of pollisWorkspace.contribution.ts), the first part of a folder input's path. */
-const WORKSPACE_FOLDERS = ['data', 'knowledge_base', 'reports', 'methods', 'workflows', 'panels', 'toolboxes', 'programs', 'orchestration', 'games', 'works', 'documents', 'changes'];
+/** The folders of a Pollis Cabinet (PollisCabinetFolder of pollisCabinet.contribution.ts), the first part of a folder input's path. */
+const CABINET_FOLDERS = ['data', 'knowledge_base', 'reports', 'methods', 'workflows', 'panels', 'toolboxes', 'programs', 'orchestration', 'games', 'works', 'documents', 'changes'];
 
 /** The keys that only a file input (`fileTypes`) has. */
 const FILE_INPUT_KEYS = ['defaultFolder', 'chooseFrom', 'chooseLabel', 'preview', 'downloadUrl'];
@@ -510,8 +510,8 @@ function checkFileInput(report, at, input) {
 	}
 	for (const key of ['defaultFolder', 'chooseFrom']) {
 		const kind = typeof input[key] === 'string' ? input[key].split('/')[0] : undefined;
-		if (kind !== undefined && !WORKSPACE_FOLDERS.includes(kind)) {
-			report.error([...at, key], `"${kind}" is not a folder of a Pollis Workspace (${WORKSPACE_FOLDERS.join(', ')})`);
+		if (kind !== undefined && !CABINET_FOLDERS.includes(kind)) {
+			report.error([...at, key], `"${kind}" is not a folder of a Pollis Cabinet (${CABINET_FOLDERS.join(', ')})`);
 		}
 	}
 	checkContent(report, [...at, 'chooseLabel'], input.chooseLabel, 'label');

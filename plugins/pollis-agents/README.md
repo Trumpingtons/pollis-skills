@@ -60,7 +60,7 @@ panel = "ht"
 title = "3. Hypothesis Tests"
 ```
 
-A toolbox does not choose its menu: its submenu goes at the end of Extend, and the user can move it, or any of its panels, to another menu with its Edit button. `inline = true` puts the entries straight into Extend instead of a submenu of their own. The full format is at the top of `scripts/makeToolbox.mjs`. Each toolbox has a folder of its own, which holds its spec, the sources of its vignette, what the build writes and the `.vsix` files in `dist/`: `toolboxes/<name>/` in a Pollis Workspace, else `~/.pollis/toolboxes/<name>/`.
+A toolbox does not choose its menu: its submenu goes at the end of Extend, and the user can move it, or any of its panels, to another menu with its Edit button. `inline = true` puts the entries straight into Extend instead of a submenu of their own. The full format is at the top of `scripts/makeToolbox.mjs`. Each toolbox has a folder of its own, which holds its spec, the sources of its vignette, what the build writes and the `.vsix` files in `dist/`: `toolboxes/<name>/` in a Pollis Cabinet, else `~/.pollis/toolboxes/<name>/`.
 
 You can also run the builder yourself:
 

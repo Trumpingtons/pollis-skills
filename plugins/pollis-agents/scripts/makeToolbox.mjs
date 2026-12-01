@@ -16,7 +16,7 @@
 // build writes the toolbox in its folder, <out>/<name>/ (package.json, panels/, wiki/, notebooks/, docs/,
 // icon.png, README.md), and packages it as <out>/<name>/dist/<name>-<version>.vsix; <out> defaults to the
 // current folder. The folder keeps what the build does not write: the spec, the sources of the vignette and
-// dist/, so a toolbox is one folder (toolboxes/<name>/ in a Pollis Workspace). pack packages a toolbox
+// dist/, so a toolbox is one folder (toolboxes/<name>/ in a Pollis Cabinet). pack packages a toolbox
 // folder again, e.g. after its README was edited, into its dist/ unless --out names another folder; it
 // packs a toolbox of Simulation Games cases too, whose cases are in games/ (the write-simulation-game skill).
 //
@@ -389,7 +389,7 @@ async function build(source, specFile, outDir, overwrite) {
 	for (const entry of BUILT) {
 		const own = ownFiles.find(file => isInside(file, path.join(folder, entry)));
 		if (own) {
-			fail(`the build writes ${path.join(folder, entry)}, over ${own}: keep the panels of your own out of the toolbox folder, in the panels folder of the Pollis Workspace say`);
+			fail(`the build writes ${path.join(folder, entry)}, over ${own}: keep the panels of your own out of the toolbox folder, in the panels folder of the Pollis Cabinet say`);
 		}
 	}
 	if (fs.existsSync(path.join(folder, 'package.json'))) {
