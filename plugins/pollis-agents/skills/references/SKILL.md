@@ -11,7 +11,7 @@ How Pollis documents cite their sources. One set of rules for every format; only
 
 ## The rules
 
-1. **Author (year).** Cite as `Breiman (2001)` or, inside a sentence that already has brackets, `(Breiman 2001)`. Write out **every** author, never "et al.": `Breiman, Friedman, Olshen and Stone (1984)`, `Dickson, Grambsch, Fleming, Fisher and Langworthy (1989)`. Two authors: `Ljung and Box (1978)`. No comma before the last "and".
+1. **Author (year).** Cite as `Breiman (2001)` or, inside a sentence that already has brackets, `(Breiman 2001)`. Surnames only. Up to three authors, write them all: `Ljung and Box (1978)`, `Hastie, Tibshirani and Friedman (2009)`. Four or more, the first and "et al.": `Breiman et al. (1984)`, `(Dickson et al. 1989)`. No comma before the last "and". The entry in the References still lists every author.
 2. **Linked.** Each citation links to its entry in the References section at the end of the document.
 3. **A DOI link** on every entry that has a DOI (`https://doi.org/<doi>`); otherwise the publisher's or the author's link, when there is one.
 4. **Cited ⇔ listed.** Every work cited is in the References, and every entry in the References is cited at least once. A document's References lists only what it cites, never the whole library.
@@ -41,7 +41,7 @@ In the text, link the citation to the entry's anchor:
 
 ```markdown
 Random forests grow each tree on a bootstrap sample ([Breiman (2001)](#ref-breiman2001)) ...
-As [Breiman, Friedman, Olshen and Stone (1984)](#ref-breiman1984) show, ...
+As [Breiman et al. (1984)](#ref-breiman1984) show, ...
 ```
 
 At the end, a `## References` section (before `## See Also` in a wiki), one paragraph per entry, sorted by first author and year, each starting with its anchor (`ref-` and the pollis.bib key):
@@ -69,13 +69,13 @@ With BibTeX (preferred: reports, longer documents), natbib and hyperref give lin
 \usepackage{hyperref}
 \providecommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
 ...
-\citet*{breiman1984} show ...        % Breiman, Friedman, Olshen, and Stone (1984): every author
+\citet{breiman1984} show ...         % Breiman et al. (1984): four authors or more
 ... (\citealt*{breiman2001}) ...
 \bibliographystyle{plainnat}
 \bibliography{pollis}                 % only the cited entries are printed
 ```
 
-Use the starred forms (`\citet*`, `\citep*`, `\citealt*`) so every author is written out. In Pollis, Compile LaTeX and the reports find pollis.bib without a copy: PollisTeX passes its folder to Tectonic (`compile("report.tex"; searchpath = [folder])`). Elsewhere, copy `pollis.bib` next to the document, or write a `.bib` with just the entries it cites, taken from pollis.bib.
+Use the starred forms (`\citet*`, `\citep*`, `\citealt*`) for a work of two or three authors, so that every one is written out, and the plain forms for four or more, which natbib writes as the first and "et al.". In Pollis, Compile LaTeX and the reports find pollis.bib without a copy: PollisTeX passes its folder to Tectonic (`compile("report.tex"; searchpath = [folder])`). Elsewhere, copy `pollis.bib` next to the document, or write a `.bib` with just the entries it cites, taken from pollis.bib.
 
 Without BibTeX (short standalone documents, such as the Article Methods write-ups), define a citation and an entry macro, and write the References by hand in the format above:
 
