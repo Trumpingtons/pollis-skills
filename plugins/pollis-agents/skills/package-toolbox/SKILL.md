@@ -2,7 +2,7 @@
 name: package-toolbox
 description: "Package a toolbox: build a Pollis toolbox (a .vsix extension) from Pollis menu entries the user picks, in the menus and order they want, for example one toolbox per course for a teacher's students. Triggers include 'make a toolbox from these panels', 'package these menu entries as an extension', 'build a toolbox for my course', 'Extension Agent', 'build an extension from this spec', 'package my new panel'. The create-panel skill hands its new panels over to this one."
 metadata:
-  updated: "2026-11-12"
+  updated: "2026-12-05"
 ---
 
 # Package a Toolbox
@@ -48,6 +48,17 @@ title = "1. Linear Regression"       # optional: the menu title, default the one
 title = "Statistics 101"
 description = "What the panels of the course are for, and when to use each."   # optional
 source = "vignette/stats101.tex"        # the main .tex file, relative to the spec
+
+[view]                               # optional: the toolbox's own View of Pollis
+name = "Fractals"                    # optional, default: the displayName
+project = "../Fractals.jl/Project.toml"   # optional: the package; the Pollis panels its direct dependencies power show
+exclude = ["rouge"]                  # optional: panels its dependencies bring in that the View leaves out
+panels = ["ht"]                      # optional: more Pollis panels, by id
+needs = ["plots", "database"]        # optional
+data = ["fred", "pollis.explore.zenodo"]   # optional: entries of Explore > Access Data Libraries
+show = []                            # optional: more menu items or submenus, by command or menu id
+hide = []                            # optional: items hidden anywhere in the menu bar
+sideBar = []                         # optional: more side bar views, by the id of their icon
 ```
 
 - **Origin**: each `[[menu.items]]` names a menu entry by its `command`, or the panel by `panel = "<id>"`. The user names entries by their menu titles: find them with `list` and say which command you chose when there is more than one match. A command that opens a panel on a given model (shown by `list`) opens the copy on that model too.
@@ -55,6 +66,12 @@ source = "vignette/stats101.tex"        # the main .tex file, relative to the sp
 - **Destination**: a toolbox does not choose its menu. Its submenu goes at the end of Extend, and the user can move it, or any of its panels, to another menu with the toolbox's Edit button. `inline = true` puts the entries straight into Extend, without a submenu. Items take `group` and `order` (default: their position).
 - **Submenus**: `[[menu.submenus]]` adds a submenu to the toolbox's menu, with `id`, `title`, `group` and `order`. An item joins it with `submenu = "<id>"`, and its `group` and `order` then apply inside it. Not with `inline = true`.
 - **Toolbox Vignette**: each toolbox comes with one, a brief overview of what it contributes, which Pollis lists in **Help > Documentation > Toolbox Vignettes** and compiles with PollisTeX (the XeTeX of Tectonic) the first time it is opened. It is LaTeX, not Markdown: the wikis are the Markdown. It has one short section per menu item or panel, saying what it is for and when to use it, and points to that panel's wikis for the details without repeating their text. Each `[[menu.documents]]` names the main `.tex` file (letters, digits, `-` and `_` in its name); the build copies the `.tex` and `.bib` files of its folder and its `resources/` folder (images, `.png` or `.jpg`) into `docs/<main file's name>/`. The sources must compile with XeTeX: `fontspec` rather than `inputenc`, no shell escape. The user writes the vignette, or asks you to; take its content from the panels' TOMLs and wikis, and do not invent any.
+- **Its View of Pollis**: a toolbox made for one package can come with a View, a Pollis that shows only what the package needs. The build writes it to `view.json`. Pollis offers it once, when the toolbox is installed. While it is in use it is locked: no other View can be used until the toolbox is uninstalled or disabled in the Extensions pane. It always shows the toolbox's own menu, the Help menu, the Explorer, Julia's views and Extensions, and also:
+  - the Pollis panels whose Powered by line names one of the package's direct dependencies, the `[deps]` of its `Project.toml` (Julia's standard libraries are left out). Hypothesis Testing shows for a package that depends on HypothesisTests, say. The build prints which dependency brings in which panel; `exclude` leaves a panel out;
+  - `panels`, more Pollis panels by id (find them with `list`);
+  - `needs`: `plots` adds Explore > Visualise, `database` adds Explore > Access Databases and the Databases view;
+  - `data`: the entries of Explore > Access Data Libraries the package fetches its data from, by panel id (`fred`, `ecb`, `yfin`, `hfds`, ...) or by command (`pollis.explore.zenodo`);
+  - `show`, `hide` and `sideBar`: any other menu item, submenu or side bar view, by id, as in the Views panel of Pollis.
 - Optional `prefix` in `[extension]` (default: the name without `pollis-toolbox-`) names the copies: panel `<prefix>.<id>`, wiki and notebook folders `<prefix>.<folder>`.
 
 ## Where the toolbox is saved
@@ -65,11 +82,12 @@ The toolboxes folder is that of the Pollis Cabinet open, when the open folder is
 
 ## Steps
 
-1. **Understand the request.** Find each panel the user names with `list`; if a name matches several panels or none, ask. If something is missing (name, display name, description, the author to show as publisher, where the entries go, their order, and the Toolbox Vignette: where its main `.tex` file is, or that you are to write it), ask once, offering sensible defaults. In the same message, ask where to publish it (step 6): nowhere (the `.vsix` only, the default); in a GitHub repository of the user's own, and if so the account or organisation, the repository name (default: the toolbox name) and public or private (default: public); or proposed for the Toolboxes section of Pollis, as a pull request to the Pollis toolboxes repository. Do not invent a description: ask, or propose one for approval.
+1. **Understand the request.** Find each panel the user names with `list`; if a name matches several panels or none, ask. If something is missing (name, display name, description, the author to show as publisher, where the entries go, their order, and the Toolbox Vignette: where its main `.tex` file is, or that you are to write it), ask once, offering sensible defaults. When the toolbox is made for one package, ask in the same message whether it should come with its own View, and if so where the package's `Project.toml` is, whether it needs plots or a database, and which data libraries it fetches data from. In the same message, ask where to publish it (step 6): nowhere (the `.vsix` only, the default); in a GitHub repository of the user's own, and if so the account or organisation, the repository name (default: the toolbox name) and public or private (default: public); or proposed for the Toolboxes section of Pollis, as a pull request to the Pollis toolboxes repository. Do not invent a description: ask, or propose one for approval.
 2. **Write the spec** as `toolbox.toml` in the toolbox's folder, `<toolboxes folder>/<name>/` (see *Where the toolbox is saved*), and show it.
 3. **Run `build`** with `--out` the toolboxes folder (`--overwrite` only when the user agreed to build again a toolbox built there before). It stops with a clear message on what cannot be packaged: a NOT PORTABLE panel, a panel of the user's own with errors, a gallery or dialog (not a panel), an unknown command, panel or menu, a panel listed twice. Report it, and continue without the entry only if the user agrees.
+   With a `[view]`, show the user what the build printed for it: each dependency with the Pollis panels it brings in, the dependencies no panel uses, and the size of the View. Ask which panels to leave out; add them to `exclude` and build again with `--overwrite`.
 4. **Finish the README** (`<toolboxes folder>/<name>/README.md`): fill the "What it covers" column, one short line per panel, from the panel's TOML in `<toolboxes folder>/<name>/panels/` (its models and key points), for example "Ordinary, weighted and robust least squares, with diagnostics". Keep the rest. Show it to the user, then run `pack` on the toolbox folder.
-5. **Report**: the panels and where they go, anything left out and why, and the full paths of the toolbox's folder and of the `.vsix`; offer to show it in the file manager (`open -R <file>` on macOS, `explorer /select,<file>` on Windows, `xdg-open <folder>` on Linux). Tell the user how to install it: in Pollis, run **Extensions: Install from VSIX...** from the Command Palette and pick the file (students do the same with the file their teacher gives them). The panels appear in the menus at once. To change the toolbox later, edit the spec, raise `version`, build again with `--overwrite` and install the new `.vsix` over the old one; to remove it, uninstall it in the Extensions pane.
+5. **Report**: the panels and where they go, anything left out and why, and the full paths of the toolbox's folder and of the `.vsix`; offer to show it in the file manager (`open -R <file>` on macOS, `explorer /select,<file>` on Windows, `xdg-open <folder>` on Linux). Tell the user how to install it: in Pollis, run **Extensions: Install from VSIX...** from the Command Palette and pick the file (students do the same with the file their teacher gives them). The panels appear in the menus at once. A toolbox with a View: Pollis asks once whether to use it; it can also be chosen later in the View menu of the title bar, and once in use it stays until the toolbox is uninstalled or disabled. To change the toolbox later, edit the spec, raise `version`, build again with `--overwrite` and install the new `.vsix` over the old one; to remove it, uninstall it in the Extensions pane.
 6. **Publish**, only as the user chose in step 1 (if they chose nowhere, offer the two other ways once, at the end of the report). Both need the GitHub CLI, signed in: check with `gh auth status`; if it is missing or signed out, tell the user to install it from cli.github.com and run `gh auth login`, and stop here. Never push without the user's yes, and never force-push.
 
    **In the user's own repository.** In the toolbox folder:

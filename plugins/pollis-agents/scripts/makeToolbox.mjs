@@ -69,6 +69,24 @@
 //                                          files and its resources/ folder are copied to docs/<main file's name>/,
 //                                          and Pollis compiles the document with PollisTeX when it is first opened
 //
+//   [view]                                 optional: the toolbox's own View of Pollis, the menu items and side bar views
+//                                          it shows. Pollis offers it once when the toolbox is installed; while it is in
+//                                          use it is locked, until the toolbox is uninstalled or disabled. It always shows
+//                                          the toolbox's own menu, Help and Extensions; written to view.json
+//   name = "Fractals"                      optional, default: the displayName
+//   project = "../Fractals.jl/Project.toml"   optional, relative to the spec: the package's Project.toml. The Pollis
+//                                          panels powered by its direct dependencies ([deps], the standard libraries
+//                                          left out) show
+//   exclude = ["rouge"]                    optional: panels, by id, that the dependencies bring in and the View leaves out
+//   panels = ["ht"]                        optional: more Pollis panels, by id
+//   needs = ["plots", "database"]          optional: plots (Explore > Visualise), database (Explore > Access Databases
+//                                          and the Databases view)
+//   data = ["fred", "pollis.explore.zenodo"]  optional: entries of Explore > Access Data Libraries, by panel id or command
+//   show = []                              optional: more menu items or submenus, by command or menu id
+//   hide = []                              optional: items hidden anywhere in the menu bar, the File to View menus included
+//   sideBar = []                           optional: more side bar views, by the id of their icon, besides the Explorer
+//                                          and Julia's
+//
 // A panel of your own (the create-panel skill writes them) is a panel TOML, relative to the spec,
 // whose id is its file name (garch.toml: garch). Its wiki and notebook files are looked for in
 // wiki/ and notebooks/ next to it (wiki/garch/overview.md), as validatePanel.mjs does, and their
@@ -146,7 +164,28 @@ function tables(value) {
 }
 
 /** What a build writes in a toolbox folder, and all a .vsix holds of it; the folder may keep other files, its spec say. */
-const BUILT = ['package.json', 'README.md', 'icon.png', 'panels', 'wiki', 'notebooks', 'docs', 'games'];
+const BUILT = ['package.json', 'README.md', 'icon.png', 'panels', 'wiki', 'notebooks', 'docs', 'games', 'view.json'];
+
+/** Julia's standard libraries, which a View does not match to panels: almost every package uses some. */
+const STANDARD_LIBRARIES = new Set([
+	'Artifacts', 'Base64', 'CRC32c', 'Dates', 'DelimitedFiles', 'Distributed', 'Downloads', 'FileWatching', 'Future',
+	'InteractiveUtils', 'JuliaSyntaxHighlighting', 'LazyArtifacts', 'LibCURL', 'LibGit2', 'Libdl', 'LinearAlgebra', 'Logging',
+	'Markdown', 'Mmap', 'NetworkOptions', 'Pkg', 'Printf', 'Profile', 'REPL', 'Random', 'SHA', 'Serialization',
+	'SharedArrays', 'Sockets', 'SparseArrays', 'Statistics', 'StyledStrings', 'SuiteSparse', 'TOML', 'Tar', 'Test',
+	'UUIDs', 'Unicode', 'CompilerSupportLibraries_jll', 'GMP_jll', 'LLVMLibUnwind_jll', 'LibCURL_jll', 'LibGit2_jll',
+	'LibSSH2_jll', 'LibUV_jll', 'LibUnwind_jll', 'MPFR_jll', 'MbedTLS_jll', 'MozillaCACerts_jll', 'OpenBLAS_jll',
+	'OpenLibm_jll', 'OpenSSL_jll', 'PCRE2_jll', 'SuiteSparse_jll', 'Zlib_jll', 'dSFMT_jll', 'libLLVM_jll',
+	'libblastrampoline_jll', 'nghttp2_jll', 'p7zip_jll',
+]);
+
+/** What each need of a View shows: menu items or submenus, and side bar views. */
+const VIEW_NEEDS = {
+	plots: { show: ['menubarDVSubmenu'], sideBar: [] },
+	database: { show: ['menubarADBSubmenu'], sideBar: ['workbench.view.pollis.databases'] },
+};
+
+/** The side bar views every View of a toolbox keeps: the Explorer and Julia's (Extensions always shows). */
+const VIEW_SIDE_BAR = ['workbench.view.explorer', 'workbench.view.extension.julia-explorer'];
 
 /** Whether `file` is `folder` or inside it. @param {string} file @param {string} folder */
 function isInside(file, folder) {
@@ -352,6 +391,125 @@ function writeFile(file, /** @type {string | Buffer} */ data) {
 	fs.writeFileSync(file, data);
 }
 
+/** @param {unknown} value @returns {string[]} */
+function strings(value) {
+	return Array.isArray(value) ? value.filter(item => typeof item === 'string') : [];
+}
+
+/**
+ * The toolbox's View from the [view] of the spec: the Pollis panels its package's direct dependencies power, its needs
+ * and the items it names, as the JSONC of view.json, each item with why it is there.
+ * @param {TomlTable} view @param {string} specFile @param {string} displayName @param {PanelIndex} index @param {Parser} parser
+ * @returns {{ text: string; report: string[] }}
+ */
+function buildView(view, specFile, displayName, index, parser) {
+	const name = typeof view.name === 'string' && view.name.trim() ? view.name.trim() : displayName;
+	if (name === 'Max' || name === 'Min') {
+		fail(`the View cannot be named ${name}: Pollis has a View of that name`);
+	}
+	/** @type {{ id: string; why: string }[]} */
+	const show = [];
+	/** @type {{ id: string; why: string }[]} */
+	const sideBar = VIEW_SIDE_BAR.map(id => ({ id, why: 'always' }));
+	const report = [];
+	const pollisPanel = (/** @type {string} */ id) => index.panels.find(panel => panel.id === id && panel.source === 'pollis');
+	const addPanel = (/** @type {IndexPanel} */ panel, /** @type {string} */ why) => {
+		for (const command of panel.commands.filter(command => command.menuTitles.length)) {
+			if (!show.some(item => item.id === command.id)) {
+				show.push({ id: command.id, why: `${command.menuTitles[0]}: ${why}` });
+			}
+		}
+	};
+
+	// The panels its direct dependencies power
+	const exclude = new Set(strings(view.exclude));
+	for (const id of exclude) {
+		if (!pollisPanel(id)) {
+			fail(`[view] excludes ${id}, which is not the id of a Pollis panel. Run "list" to find the panel`);
+		}
+	}
+	if (typeof view.project === 'string') {
+		const projectFile = path.resolve(path.dirname(specFile), view.project);
+		if (!fs.existsSync(projectFile)) {
+			fail(`[view] names the project ${view.project}, which does not exist`);
+		}
+		const project = parser.parseToml(fs.readFileSync(projectFile, 'utf-8'));
+		const deps = Object.keys(/** @type {TomlTable} */ (project.deps ?? {})).sort();
+		const skipped = deps.filter(dep => STANDARD_LIBRARIES.has(dep));
+		const unmatched = [];
+		for (const dep of deps.filter(dep => !STANDARD_LIBRARIES.has(dep))) {
+			const panels = index.panels.filter(panel => panel.source === 'pollis' && panel.packages?.includes(`${dep}.jl`));
+			if (!panels.length) {
+				unmatched.push(dep);
+				continue;
+			}
+			for (const panel of panels) {
+				if (exclude.has(panel.id)) {
+					report.push(`${dep}: ${panel.title ?? panel.id} (${panel.id}) excluded`);
+				} else {
+					report.push(`${dep}: ${panel.title ?? panel.id} (${panel.id})`);
+					addPanel(panel, `powered by ${dep}.jl`);
+				}
+			}
+		}
+		report.push(`Dependencies no Pollis panel uses: ${unmatched.join(', ') || 'none'}`);
+		report.push(`Standard libraries left out: ${skipped.join(', ') || 'none'}`);
+	}
+
+	// The panels, needs and data libraries it names
+	for (const id of strings(view.panels)) {
+		const panel = pollisPanel(id);
+		if (!panel) {
+			fail(`[view] names the panel ${id}, which is not the id of a Pollis panel. Run "list" to find the panel`);
+		}
+		addPanel(panel, 'named in the spec');
+	}
+	for (const need of strings(view.needs)) {
+		const items = VIEW_NEEDS[/** @type {keyof typeof VIEW_NEEDS} */ (need)];
+		if (!items) {
+			fail(`[view] needs ${need}, which is not one of ${Object.keys(VIEW_NEEDS).join(', ')}`);
+		}
+		items.show.forEach(id => show.push({ id, why: `needs ${need}` }));
+		items.sideBar.forEach(id => sideBar.push({ id, why: `needs ${need}` }));
+	}
+	for (const entry of strings(view.data)) {
+		const panel = pollisPanel(entry);
+		if (panel) {
+			addPanel(panel, 'data');
+		} else if (entry.includes('.')) {
+			show.push({ id: entry, why: 'data' });
+		} else {
+			fail(`[view] names the data library ${entry}, which is neither the id of a Pollis panel nor a command`);
+		}
+	}
+	strings(view.show).forEach(id => show.push({ id, why: 'named in the spec' }));
+	strings(view.sideBar).forEach(id => sideBar.push({ id, why: 'named in the spec' }));
+
+	const unique = (/** @type {{ id: string; why: string }[]} */ items) => [...new Map(items.map(item => [item.id, item])).values()];
+	const lines = (/** @type {{ id: string; why: string }[]} */ items) => unique(items).map(item => `\t\t${JSON.stringify(item.id)}, // ${item.why}`);
+	const text = [
+		'{',
+		'\t// The View of this toolbox, which Pollis offers once when the toolbox is installed and which is locked while',
+		'\t// it is in use. It always shows the toolbox\'s own menu, Help and Extensions. Written by makeToolbox.mjs from',
+		'\t// the [view] of the spec: change the spec and build again rather than this file.',
+		`\t"name": ${JSON.stringify(name)},`,
+		'\t// The menu items and submenus of the Explore, Compose, Model, Simulate, Optimise and Extend menus that show',
+		'\t"show": [',
+		...lines(show),
+		'\t],',
+		'\t// Items hidden anywhere in the menu bar',
+		`\t"hide": ${JSON.stringify(strings(view.hide))},`,
+		'\t// The views of the side bars that show, by the id of their icon',
+		'\t"sideBar": [',
+		...lines(sideBar),
+		'\t]',
+		'}',
+		'',
+	].join('\n');
+	report.push(`View "${name}": ${unique(show).length} menu items and submenus, ${unique(sideBar).length} side bar views`);
+	return { text, report };
+}
+
 /**
  * Writes the toolbox folder of the spec and returns it.
  * @param {Source} source @param {string} specFile @param {string} outDir @param {boolean} overwrite
@@ -379,6 +537,8 @@ async function build(source, specFile, outDir, overwrite) {
 	if (!/^\d+\.\d+\.\d+$/.test(version)) {
 		fail(`the version ${version} must look like 0.1.0`);
 	}
+	// The toolbox's View, checked before anything is written
+	const view = spec.view && typeof spec.view === 'object' ? buildView(/** @type {TomlTable} */ (spec.view), specFile, extension.displayName, index, parser) : undefined;
 	const folder = path.join(outDir, name);
 	// The user's own files, the spec, the panels of their own with their wiki and notebook folders and the
 	// sources of the vignette, are never where the build writes
@@ -549,9 +709,12 @@ async function build(source, specFile, outDir, overwrite) {
 		icon: 'icon.png',
 		engines: { vscode: '*' },
 		categories: ['Other'],
-		contributes: { pollisToolboxes: toolboxes },
+		contributes: { pollisToolboxes: toolboxes, ...(view ? { pollisViews: [{ path: 'view.json' }] } : {}) },
 	};
 	writeFile(path.join(folder, 'package.json'), JSON.stringify(manifest, null, 2) + '\n');
+	if (view) {
+		writeFile(path.join(folder, 'view.json'), view.text);
+	}
 
 	const where = toolboxes.map(toolbox => toolbox.inline ? 'adds its panels to the end of the **Extend** menu' : `adds the **${toolbox.title}** submenu to the end of the **Extend** menu`).join(', and ');
 	writeFile(path.join(folder, 'README.md'), [
@@ -575,6 +738,12 @@ async function build(source, specFile, outDir, overwrite) {
 			...documentCopies.map(document => `- **${document.title}**${document.description ? `: ${document.description}` : ''}`),
 			'',
 		] : []),
+		...(view ? [
+			'## Its View of Pollis',
+			'',
+			'The toolbox comes with a View of Pollis, which shows only the menu items and side bar views it needs. Pollis offers it once, when the toolbox is installed; while it is in use, no other View can be, until the toolbox is uninstalled or disabled in the Extensions pane.',
+			'',
+		] : []),
 		'## Requirements',
 		'',
 		'Pollis and Julia. Each panel lists the Julia packages it uses on its Powered by line and offers to install the missing ones.',
@@ -591,7 +760,10 @@ async function build(source, specFile, outDir, overwrite) {
 	for (const summary of documentSummaries) {
 		console.log(summary);
 	}
-	console.log(`Wrote ${folder}/ (${copies.length} panels).`);
+	for (const line of view?.report ?? []) {
+		console.log(line);
+	}
+	console.log(`Wrote ${folder}/ (${copies.length} panels${view ? ' and its View, view.json' : ''}).`);
 	return folder;
 }
 
