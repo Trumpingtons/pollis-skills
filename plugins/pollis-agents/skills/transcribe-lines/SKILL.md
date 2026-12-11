@@ -1,13 +1,13 @@
 ---
 name: transcribe-lines
-description: "Transcribe the line images of a folder on your own, as one of the systems a Pollis comparison of automatic text recognition measures: read each image yourself, follow the instructions of TASK.md exactly, and write readings.json with the text of every line, with no questions to anyone. Triggers include 'transcribe the line images of TASK.md', 'transcribe these lines', 'Comparison among ATR Systems', 'Frontier Vision-Language Models'."
+description: "Transcribe the line images of a folder on your own, as one of the systems a Pollis comparison of automatic text recognition measures: read each image yourself, follow the instructions of TASK.md exactly, and write readings.json with the text of every line, with no questions to anyone. Triggers include 'transcribe the line images of TASK.md', 'transcribe these lines', 'Compare ATR Systems', 'Frontier Vision-Language Models'."
 metadata:
-  updated: "2026-12-03"
+  updated: "2026-12-11"
 ---
 
 # Transcribe Lines
 
-You are one of the systems compared by the Transcription panel of Pollis (**Explore > Transcription > Transcribe a Document...**, Step 5, Comparison among ATR Systems). Pollis cut lines of writing out of the pages of a document into images, and the same images, with the same instructions, go to the other systems: models trained for text recognition and vision-language models run on this computer. Pollis then measures every system's text against a transcription made by hand, which you do not have, by its character and word error rates.
+You are one of the systems compared by the Compare ATR Systems panel of Pollis (**Explore > Transcription > Compare ATR Systems...**, Step 3, Vision-Language Models). Pollis cut lines of writing out of the pages of a document into images, and the same images, with the same instructions, go to the other systems: models trained for text recognition and vision-language models run on this computer. Pollis then measures every system's text against a transcription made by hand, which you do not have, by its character and word error rates.
 
 Nobody will answer questions while you work: decide for yourself.
 
